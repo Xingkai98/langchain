@@ -644,14 +644,17 @@ class ContextThreadPoolExecutor(ThreadPoolExecutor):
         Returns:
             The iterator for the mapped function.
         """
-        contexts = [copy_context() for _ in range(len(iterables[0]))]  # type: ignore[arg-type]
+        # Materialize iterables into tuples so len() works on generator
+        # inputs while preserving the context snapshot at map-call time.
+        _iterables = tuple(tuple(it) for it in iterables)
+        contexts = [copy_context() for _ in range(len(_iterables[0]))]
 
         def _wrapped_fn(*args: Any) -> T:
             return contexts.pop().run(fn, *args)
 
         return super().map(
             _wrapped_fn,
-            *iterables,
+            *_iterables,
             **kwargs,
         )
 
